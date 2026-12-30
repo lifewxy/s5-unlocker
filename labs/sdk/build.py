@@ -19,11 +19,11 @@ S5P_CAP_V35_EXT = 1 << 14
 # Never use another compiler's symbol addresses with the shipped image.
 RELEASE_SYMBOLS = {
     's5u_register_bank': 0x07EE8A5E, 's5u_stage_look': 0x07EE99EE,
-    's5u_finish_looks': 0x07EE9A5E, 's5p_host_init': 0x07EECE6C,
-    's5p_host_probe_sd': 0x07EED36C, 's5p_dispatch_standby_tick': 0x07EED628,
-    's5p_dispatch_rec_start': 0x07EED656, 's5p_dispatch_rec_frame': 0x07EED684,
-    's5p_dispatch_rec_stop': 0x07EED6B2, 's5p_dispatch_osd_paint': 0x07EED6E0,
-    's5u_v35_setup': 0x07EE9E8E, 's5u_v35_dispatch_colour': 0x07EEA008,
+    's5u_finish_looks': 0x07EE9A5E, 's5p_host_init': 0x07EECD52,
+    's5p_host_probe_sd': 0x07EED252, 's5p_dispatch_standby_tick': 0x07EED50E,
+    's5p_dispatch_rec_start': 0x07EED53C, 's5p_dispatch_rec_frame': 0x07EED56A,
+    's5p_dispatch_rec_stop': 0x07EED598, 's5p_dispatch_osd_paint': 0x07EED5C6,
+    's5u_v35_setup': 0x07EE9E8C, 's5u_v35_dispatch_colour': 0x07EEA006,
 }
 
 
@@ -76,7 +76,7 @@ def compile_all(tmp):
                    if len(parts := line.split()) == 3 and parts[1] in ('t', 'T', 's', 'S')}
         return data, symbols
 
-    assert sha(shipped) == '6bb3294c43ecd5f8ceb735f7ab00b8a9e888b6563bdb1f066ca9516b5feb647b'
+    assert sha(shipped) == 'c9813ba69f4e86b467332f8c86cbc51998e1118d168b6f3922854f31025d89c7'
     rebuilt, symbols = link()
     if rebuilt == shipped:
         assert all(symbols[k] == v for k, v in RELEASE_SYMBOLS.items())

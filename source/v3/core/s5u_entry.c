@@ -855,12 +855,12 @@ static S5U_CODE int cam_dcim_find_cb(const uint8_t *raw128, const uintptr_t *inf
     return 1;
 }
 
-static S5U_CODE void cam_run_find(const char *pat, struct cam_dcim_scan *sc)
+static S5U_CODE void cam_run_find(const char *pat, void *cb, void *ctx)
 {
     uint32_t drv = 0u, hnd = 0u, found = 0u, extra = 0u;
     const char *rel = NULL;
     uint16_t flag = 0u;
-    if (FW29_FS_PARSE_PATH(pat, &drv, &rel, &flag) != 0u)
+    if (FW29_FS_PARSE_PATH(pat, &drv, &rel, &flag) != 0u || drv == 0u)
         return;
 
     fw29_find_spec_t spec;
@@ -868,8 +868,8 @@ static S5U_CODE void cam_run_find(const char *pat, struct cam_dcim_scan *sc)
     spec.flags     = 3u;
     spec.max_count = 0u;
     spec.reserved  = 0u;
-    spec.cb        = (void *)(uintptr_t)&cam_dcim_find_cb;
-    spec.cb_ctx    = sc;
+    spec.cb        = cb;
+    spec.cb_ctx    = ctx;
 
     (void)FW29_FS_FIND_FIRST(drv, &spec, &hnd, NULL, &found, NULL, &extra);
     if (hnd != 0u)
@@ -903,7 +903,7 @@ static S5U_CODE int cam_find_latest_clip_sidecar(
         pat[0] = (char)drives[d];
         cam_copy_str(pat + 1u, (uint32_t)(sizeof(pat) - 1u), ":\\DCIM\\*");
         sc->mode = 0u;
-        cam_run_find(pat, sc);
+        cam_run_find(pat, (void *)(uintptr_t)&cam_dcim_find_cb, sc);
         if (!sc->found_dir)
             continue;
 
@@ -920,7 +920,7 @@ static S5U_CODE int cam_find_latest_clip_sidecar(
 
         sc->mode = 1u;
         sc->found_clip = 0u;
-        cam_run_find(pat, sc);
+        cam_run_find(pat, (void *)(uintptr_t)&cam_dcim_find_cb, sc);
         if (!sc->found_clip)
             continue;
 
@@ -1857,10 +1857,11 @@ static S5U_CODE int cam_v12_install_one_hook(
     volatile uint32_t *cave = (volatile uint32_t *)(uintptr_t)cave_addr;
     if (cur != stock_u32 && cur != patch_u32)
         return -2;
-    if (cave[0] != 0xFFFFFFFFu && cave[0] != FW29_VA_CAVE_LDR_PC)
+    if (cave[0] != 0xFFFFFFFFu &&
+        (cave[0] != FW29_VA_CAVE_LDR_PC || cave[1] != target_thumb))
         return -3;
     if (check_only) return 0;
-    if (cur == patch_u32 && cave[0] == FW29_VA_CAVE_LDR_PC && cave[1] == target_thumb)
+    if (cur == patch_u32)
         return 0;
 
     uint32_t cpsr;
@@ -1999,21 +2000,15 @@ static S5U_CODE void cam_v11_paint_osd_now(struct s5u_mutable_region *mem, uint8
     s5p_osd_metrics_t frame = {
         {s0->fb, 512u, 384u, 512u, 1u, flags}, cam_live_iso(), us
     };
-    /* The dirty-hook fallback paints both ping-pong buffers. */
-    if (target == NULL) {
+    /* Paint only the flipping surface, or both ping-pong buffers when target == NULL. */
+    if (target == NULL || target == s0) {
         s5p_dispatch_osd_paint(host, &frame.surface, &info);
+    }
+    if (target == NULL || target == s1) {
         frame.surface.fb = s1->fb;
         frame.surface.reserved |= S5P_OSD_SECOND;
         s5p_dispatch_osd_paint(host, &frame.surface, &info);
-        return;
     }
-    if (target == s1) {
-        frame.surface.fb = s1->fb;
-        frame.surface.reserved |= S5P_OSD_SECOND;
-    } else if (target != s0) {
-        return;
-    }
-    s5p_dispatch_osd_paint(host, &frame.surface, &info);
 }
 
 static S5U_CODE void s5u_start_worker_task(struct s5u_mutable_region *mem);
@@ -2063,67 +2058,21 @@ S5U_CODE void cam_v11_osd_flip_hook(const struct fw29_osd_surface *surface)
     }
 }
 
-/* Redirect display-0's compositor BL to the dedicated flip trampoline. */
-static S5U_CODE int cam_v11_install_flip_hook(void)
-{
-    volatile uint32_t *cave = (volatile uint32_t *)(uintptr_t)FW29_OSD_FLIP_CAVE_ADDR;
-    volatile uint32_t *site = (volatile uint32_t *)(uintptr_t)FW29_OSD_FLIP_SITE0;
-    uint32_t target = (uint32_t)(uintptr_t)&cam_osd_flip_hook_asm | 1u;
-    uint32_t current = *site;
-    if (current == FW29_OSD_FLIP_PATCH0)
-        return cave[0] == FW29_VA_CAVE_LDR_PC && cave[1] == target;
-    if (current != FW29_OSD_FLIP_STOCK0 ||
-        (cave[0] != 0xFFFFFFFFu &&
-         (cave[0] != FW29_VA_CAVE_LDR_PC || cave[1] != target)))
-        return 0;
-    uint32_t cpsr;
-    __asm__ volatile ("mrs %0, cpsr\n cpsid i\n" : "=r"(cpsr) :: "memory");
-    cave[1] = target;
-    cave[0] = FW29_VA_CAVE_LDR_PC;
-    *site = FW29_OSD_FLIP_PATCH0;
-    FW29_DCACHE_CLEAN(); FW29_ICACHE_INVAL();
-    __asm__ volatile ("msr cpsr_c, %0" :: "r"(cpsr) : "memory");
-    return 1;
-}
-
 static S5U_CODE void cam_v11_install_osd_hook(struct s5u_rt_state *rt)
 {
     if ((rt->osd_hook_installed & S5U_OSD_DIRTY_HOOK_INSTALLED) != 0u)
         return;
     if (rt->osd_has_painters &&
-        cam_v11_install_flip_hook()) {
+        cam_v12_install_one_hook(
+            0, FW29_OSD_FLIP_SITE0, FW29_OSD_FLIP_STOCK0, FW29_OSD_FLIP_PATCH0,
+            FW29_OSD_FLIP_CAVE_ADDR, (uint32_t)(uintptr_t)&cam_osd_flip_hook_asm | 1u) == 0) {
         rt->osd_hook_installed |= S5U_OSD_FLIP_HOOK_INSTALLED;
     }
-    volatile uint16_t *hook = (volatile uint16_t *)(uintptr_t)FW29_OSD_HOOK_ADDR;
-    uint32_t cur = (uint32_t)hook[0] | ((uint32_t)hook[1] << 16);
-    volatile uint32_t *cave = (volatile uint32_t *)(uintptr_t)FW29_OSD_CAVE_ADDR;
-    if (cur != FW29_OSD_HOOK_STOCK && cur != FW29_OSD_HOOK_PATCH)
-        return;
-    if (cave[0] != 0xFFFFFFFFu && cave[0] != FW29_VA_CAVE_LDR_PC)
-        return;
-
-    uint32_t want_target = (uint32_t)(uintptr_t)&cam_osd_dirty_hook_asm | 1u;
-    if (cur == FW29_OSD_HOOK_PATCH &&
-        cave[0] == FW29_VA_CAVE_LDR_PC &&
-        cave[1] == want_target) {
+    if (cam_v12_install_one_hook(
+            0, FW29_OSD_HOOK_ADDR, FW29_OSD_HOOK_STOCK, FW29_OSD_HOOK_PATCH,
+            FW29_OSD_CAVE_ADDR, (uint32_t)(uintptr_t)&cam_osd_dirty_hook_asm | 1u) == 0) {
         rt->osd_hook_installed |= S5U_OSD_DIRTY_HOOK_INSTALLED;
-        return;
     }
-
-    uint32_t cpsr;
-    __asm__ volatile (
-        "mrs %0, cpsr\n"
-        "cpsid i\n"
-        : "=r"(cpsr) :: "memory"
-    );
-    cave[0] = FW29_VA_CAVE_LDR_PC;
-    cave[1] = want_target;
-    hook[0] = (uint16_t)(FW29_OSD_HOOK_PATCH & 0xFFFFu);
-    hook[1] = (uint16_t)(FW29_OSD_HOOK_PATCH >> 16);
-    FW29_DCACHE_CLEAN();
-    FW29_ICACHE_INVAL();
-    __asm__ volatile ("msr cpsr_c, %0" :: "r"(cpsr) : "memory");
-    rt->osd_hook_installed |= S5U_OSD_DIRTY_HOOK_INSTALLED;
 }
 
 static S5U_CODE void cam_v11_maybe_paint_osd(struct s5u_mutable_region *mem, uint8_t is_recording)
@@ -2354,19 +2303,6 @@ static S5U_CODE __attribute__((noinline)) const char *cam_v35_file_base(
     return base;
 }
 
-static S5U_CODE void cam_v35_run_find(const char *pat, void *cb, void *ctx)
-{
-    uint32_t drv = 0u, hnd = 0u, found = 0u, extra = 0u;
-    const char *rel = NULL;
-    uint16_t flag = 0u;
-    if (FW29_FS_PARSE_PATH(pat, &drv, &rel, &flag) != 0u || drv == 0u) return;
-    fw29_find_spec_t spec;
-    spec.pattern = rel; spec.flags = 3u; spec.max_count = 0u;
-    spec.reserved = 0u; spec.cb = cb; spec.cb_ctx = ctx;
-    (void)FW29_FS_FIND_FIRST(drv, &spec, &hnd, NULL, &found, NULL, &extra);
-    if (hnd != 0u) (void)FW29_FS_FIND_CLOSE(hnd, extra);
-}
-
 struct cam_v35_asset_scan {
     uint32_t target, count, cap;
     char *dst;
@@ -2401,7 +2337,7 @@ static S5U_CODE int cam_v35_asset_name(const char *folder, unsigned index, char 
     cam_v35_s5plug_path(pat, sizeof(pat), drive, folder, "*");
     struct cam_v35_asset_scan sc;
     sc.target = index; sc.count = 0u; sc.cap = cap; sc.dst = dst; sc.status = 0;
-    cam_v35_run_find(pat, (void *)(uintptr_t)&cam_v35_asset_find_cb, &sc);
+    cam_run_find(pat, (void *)(uintptr_t)&cam_v35_asset_find_cb, &sc);
     return sc.status;
 }
 
@@ -2462,7 +2398,7 @@ S5U_CODE int s5u_v35_probe_dir_manifest(
 
     char pat[20];
     cam_v35_s5plug_path(pat, sizeof(pat), drive, "*", NULL);
-    cam_v35_run_find(pat, (void *)(uintptr_t)&cam_v35_dir_find_cb, dl);
+    cam_run_find(pat, (void *)(uintptr_t)&cam_v35_dir_find_cb, dl);
     if (dl->has_list || dl->overflow) { *out_len = 0u; return 1; }
     if (dl->count == 0u) return 0;
 
