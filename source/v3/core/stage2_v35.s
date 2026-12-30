@@ -22,3 +22,17 @@ _cam_v35_lut_view_hook_asm:
     bl _cam_v35_lut_stage_hook
     pop {r0, r1, r2, r3, r12, lr}
     bx lr
+
+/* OSD compositor flip trampoline (cave 0x070DD1A8). The compositor calls
+ * 0x072892B4 with r0=surface. Paint that exact ping-pong surface before the
+ * stock flip, then tail-call the original function. Kept separate from the
+ * dirty hook cave at 0x070DD1A0 and LUT caves at 0x070DD1B0/0x070DD1B8. */
+.align 2
+.globl _cam_osd_flip_hook_asm
+_cam_osd_flip_hook_asm:
+    push {r0, r1, r2, r3, r12, lr}
+    bl _cam_v11_osd_flip_hook
+    pop {r0, r1, r2, r3, r12, lr}
+    ldr.w pc, 9f
+.balign 4
+9:  .word 0x072892B5
