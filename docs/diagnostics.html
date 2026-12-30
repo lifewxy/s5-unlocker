@@ -837,7 +837,7 @@ const DiagnosticScan = (() => {
 
   function caveBlock(m) {
     const slots = {}, active_slots = [], active = [];
-    for(const name of [...nrNames,'VA Fn','VA Style','ISP_FRONT','ISP_YC','Temporary mode','OSD','SHS1','ViewAssist']){
+    for(const name of [...nrNames,'YC builder','16-axis','VA Fn','VA Style','ISP_FRONT','ISP_YC','Temporary mode','OSD','OSD flip','LUT photo','LUT view','SHS1','ViewAssist']){
       const enabled = !!m.cave?.includes(name);
       slots[name]={active:enabled};
       if(enabled)active_slots.push(name);
@@ -921,11 +921,13 @@ const DiagnosticScan = (() => {
         if(b.status==='Not Loaded')return ['absent','No runtime mailbox'];
         if(b.status.includes('Error'))return ['error',(h.last_error>>>16)===0xe510?'Core load failed':
           'Mailbox error '+h.last_error+' · count '+h.plugin_count,'block'];
+        const osdBits=s.osd_hook_installed || 0;
+        const osdLabel=(osdBits & 3)===3?'dirty+flip':(osdBits & 2)?'flip':(osdBits & 1)?'dirty':osdBits?'on':'off';
         return [b.status.toLowerCase(),(b.loaded_plugins.map(p=>p.name).join(', ')||'No plugins')+
           ' · ticks '+h.worker_ticks+' · rejected '+h.rejected_count+
           ' · false colour '+(s.falseclr_enabled?'LUT '+s.falseclr_lut_slot:'off')+
           ' · synchro '+(s.synchro_enabled?s.synchro_target_dhz/10+' Hz':'off')+
-          ' · OSD '+(s.osd_hook_installed?'on':'off'),h.rejected_count?'warn':'info'];
+          ' · OSD '+osdLabel,h.rejected_count?'warn':'info'];
       }
       case 'cinelook': {
         const slots=b.cinelook_slots.filter(s=>s.active);
@@ -1293,6 +1295,8 @@ if (typeof document !== 'undefined') {
       ['3D-TDNR', 'Sharp1', 'Sharp2', '2D-NR1', '2D-NR2', '2D-NR3'].forEach((label, i) => {
         if (add(i * 8, 'nr_' + (i + 1), label)) nr.push(label);
       });
+      add(0x030, 'yc_build', 'YC builder');
+      add(0x040, 'isp_back_16axis', '16-axis');
       add(0x100, 'va_fn', 'VA Fn');
       add(0x120, 'va_style', 'VA Style');
       add(0x140, 'isp_front', 'ISP_FRONT');
@@ -1301,6 +1305,9 @@ if (typeof document !== 'undefined') {
       slots.temporary_070DD180 = { active: stub.some(w => w !== 0xffffffff && w !== 0), words: stub.map(hex8) };
       if (slots.temporary_070DD180.active) active.push('Temporary mode');
       add(0x1A0, 'osd', 'OSD');
+      add(0x1A8, 'osd_flip', 'OSD flip');
+      add(0x1B0, 'lut_photo', 'LUT photo');
+      add(0x1B8, 'lut_view', 'LUT view');
       add(0x1C0, 'shs1', 'SHS1');
       add(0x1E0, 'view_assist', 'ViewAssist');
       return {

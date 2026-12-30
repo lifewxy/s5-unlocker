@@ -1,4 +1,4 @@
-![S5 Unlocker 3.2](s5_unlocker_v31_hero_aaf6400b.png)
+![S5 Unlocker 3.2](s5_unlocker_v32_hero.png)
 
 **[Open S5 Unlocker](https://rileydeacon.github.io/s5-unlocker/)** · **[Open AREA 14](https://rileydeacon.github.io/s5-unlocker/area14/)** · [Help & FAQ](https://rileydeacon.github.io/s5-unlocker/#help) · [Leave a tip ↗](https://buy.stripe.com/5kQ7sMebI3HNfgSfFxgjC00)
 

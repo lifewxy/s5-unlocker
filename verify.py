@@ -26,7 +26,7 @@ def portable():
 
     # Check the actual release on every platform, regardless of compiler or ZIP compression.
     pack = (SITE / PACK).read_bytes()
-    if hashlib.sha256(pack).hexdigest() != 'b183b170dd651304291013efa7f12fcecb9b4eda1454f71b1abea6500d799dc7':
+    if hashlib.sha256(pack).hexdigest() != 'c03f2628cfe645ee02c61915ea9f71f62bc57f3ca8e9368c3cefc0b1af7ae8ac':
         raise ValueError('Camera pack differs from the shipped release')
     for name, data in package_downloads(pack).items():
         if name == PACK:

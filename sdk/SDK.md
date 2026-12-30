@@ -32,7 +32,7 @@ CI builds the GCC and LLVM targets on Linux on every push and pull request. The 
 
 ## ABI v1 + versioned runtime services
 
-Standard plugins use `sdk/s5p_abi.h` (extensions through `api_minor = 7`, or `11` during `AREA14` init). Service plugins include `sdk/v35_services.h` (and `sdk/colour_port.h` if claiming the colour-table port) and pack with `--flags 0x4000` (`S5P_CAP_V35_EXT`, combinable with any v1 capability flags):
+Standard plugins use `sdk/s5p_abi.h` (extensions through `api_minor = 7`, or `11` during `AREA14` init). Service plugins include `sdk/v35_services.h` (and `sdk/colour_port.h` if claiming the colour-table port) and pack with `--flags 0x4000` (`S5P_CAP_V35_EXT`, combinable with standard v1 capability flags except exclusive colour-bank modes `S5P_CAP_BAYER16` and `S5P_CAP_ARIA2` which disallow additional capability flags):
 
 1. **Safe legacy-core rejection:** `s5p_host_api_t` layout and lifetime are unchanged. During `s5p_plugin_init(api, hooks)`, `S5UCORE.BIN` sets `api->api_minor = 0x80` (`S5P_API_MINOR_V35`) and passes an extended `s5p_v35_init_t` guarded by magic `"S535"` and version `1` in `hooks`. On older `3.1`/`3.1.1` cores (`api_minor = 7`), `s5p_v35_query()` returns `NULL` immediately without reading past `s5p_hooks_t` or `s5p_host_api_t`.
 2. **Core service (`S5U_SVC_CORE`, v1):**
@@ -61,6 +61,8 @@ The 544-byte `B16L` page uses protocol `0x0109`. See `source/v3/core/live.h` for
 `SVA` and `SVB` rotate by generation. Preserve both on upgrade. See `look_save.h` and `save_live.h` for validation. `BSV2` saves hold a 512-byte compiled grade and 1024 bytes of editable data. Preserve unknown recipe contents. The newest valid save takes precedence over the matching `BIN`.
 
 ## Reference example & tests
+
+In a full repository checkout (these `labs/` and verification files are not bundled in the standalone camera-source ZIP):
 
 - Reference plugin: [labs/sdk/looks.c](../labs/sdk/looks.c) (dynamic 1-slot or 9-slot LUT loader + passive OSD indicator, 0 B static LUT BSS).
 - Portable C11 host test: `python3 -B labs/check.py` (tests legacy `api_minor` 0..15 rejection, dynamic allocation, duplicate handling, S5 eligibility hooks, AREA 14 veto, and OSD paint).

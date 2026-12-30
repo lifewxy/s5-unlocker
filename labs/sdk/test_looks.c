@@ -1,4 +1,4 @@
-// Portable C11 host test for the unified v3.5 ABI v1 extension, dynamic arena_alloc,
+// Portable C11 host test for the unified ABI v1 service extension, dynamic arena_alloc,
 // built-in S5 camera eligibility hooks, and simultaneous v1 OSD hook access.
 #include "s5_camera_hooks.h"
 #include <assert.h>

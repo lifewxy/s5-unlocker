@@ -2,8 +2,7 @@
 """Build zero-reflash API v1.1 Stage-1 S5U.BIN (< 2 KiB) + Stage-2 S5UCORE.BIN (<= 23,488 B payload).
 
 Offline only. Zero camera I/O, zero flash writes, zero Panasonic firmware bytes.
-Supports macOS Xcode CLT (`macos`, byte-identical to 3.1.1), GNU Arm Embedded
-(`gcc`), and LLVM (`llvm`).
+Supports macOS Xcode CLT (`macos`), GNU Arm Embedded (`gcc`), and LLVM (`llvm`).
 """
 from __future__ import annotations
 

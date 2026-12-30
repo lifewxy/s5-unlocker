@@ -298,7 +298,7 @@ def test_web_installer_and_diagnostics_js() -> None:
     diag_html = (ROOT / "docs" / "diagnostics.html").read_text(encoding="utf-8")
 
     m_start = re.search(r"const Profiles = \(\(\) => \{", index_html)
-    m_end = re.search(r"// Canonical S5 Unlocker 3\.1\.1 wizard UI bindings", index_html)
+    m_end = re.search(r"// Canonical S5 Unlocker 3\.2 wizard UI bindings", index_html)
     assert m_start and m_end, "Could not locate installer JS module bounds"
     installer_js = index_html[m_start.start() : m_end.start()]
 
@@ -361,8 +361,23 @@ _assert(!redacted.includes('0123456789abcdef0123456789abcdef'), '32-char hex ID 
 const obj = DiagnosticReport.redactValue({{ user: 'bob', serialNumber: 'X99999', ok: 'safe' }});
 _assert(obj.user === '[REDACTED]' && obj.serialNumber === '[REDACTED]' && obj.ok === 'safe', 'redactValue works');
 
-// 6. DiagnosticScan module loaded cleanly
+// 6. DiagnosticScan module loaded cleanly & covers all 18 cave slots + OSD bitmask
 _assert(typeof DiagnosticScan === 'object', 'DiagnosticScan exported');
+_assert(PB2_DATA.plugin_hook_offsets.length === 18, 'expected all 18 plugin hook offsets');
+for (const off of [0x030, 0x040, 0x1A8, 0x1B0, 0x1B8]) {{
+  _assert(PB2_DATA.plugin_hook_offsets.includes(off), 'missing hook offset 0x' + off.toString(16));
+}}
+const scanSample = DiagnosticScan.scan({{
+  camera: {{ model: 'DC-S5', sdSlot: 'B' }},
+  measurements: {{
+    signature: true, body: 'NTSC', ui: 'NTSC', armed: true, boot: 'hybrid', sd: 'RC_OK', bytes: 23236,
+    cave: ['YC builder', '16-axis', 'OSD', 'OSD flip', 'LUT photo', 'LUT view'],
+    loaded: ['synchro'], ticks: 10, state: {{ osd_hook_installed: 3 }}
+  }}
+}}, 'complete');
+_assert(scanSample.blocks.hook_cave_map.active_slots.includes('OSD flip'), 'OSD flip cave decoded');
+_assert(scanSample.blocks.hook_cave_map.active_slots.includes('LUT photo'), 'LUT photo cave decoded');
+_assert(scanSample.features.find(f => f.key === 'plugin_runtime').detail.includes('OSD dirty+flip'), 'OSD bitmask decoded');
 """
 
     with tempfile.TemporaryDirectory(prefix="s5u-js-test-") as td:

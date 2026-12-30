@@ -433,7 +433,12 @@ static S5P_CODE int probe_drive(s5p_host_t *host,
         uint32_t plugin_cap = scratch_cap - list_cap;
         uint8_t *list_buf = scratch_buf + plugin_cap;
         uint32_t list_len = 0u;
-        int have_list = (plat->read_file(list_path, list_buf, list_cap, &list_len, plat->ctx) == S5P_OK);
+        int list_rc = plat->read_file(list_path, list_buf, list_cap, &list_len, plat->ctx);
+        int have_list = (list_rc == S5P_OK);
+        if (list_rc != S5P_OK && list_rc != S5P_ERR_NO_FILE) {
+            have_list = 1;
+            list_len = 0u;
+        }
 #ifdef S5U_STAGE2
         if (!have_list) {
             have_list = s5u_v35_probe_dir_manifest(drive, list_buf, list_cap, &list_len, plat);

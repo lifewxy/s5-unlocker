@@ -59,7 +59,7 @@ class B16Camera {
  async signature(){
   const magic=await this.get(0);
   check(magic!==0,'Plugins are not running yet. Cold boot with the SD card inserted, open Menu → Video → Rec Quality once, then enter Service Mode');
-  check(magic===0xb616&&await this.get(2)===0x0109,'AREA 14 requires the matching 3.1.1 S5UCORE.BIN and AREA14.S5P together on the card');
+  check(magic===0xb616&&await this.get(2)===0x0109,'AREA 14 requires the matching S5UCORE.BIN and AREA14.S5P together on the card');
  }
  async guard(){
   await this.signature();

@@ -584,9 +584,14 @@ static S5U_CODE int cam_cfs_read_file(
     if (status != 0u)
         return (status == 0xA406u || status == 0xA405u) ? S5P_ERR_NO_FILE : S5P_ERR_BAD_HDR;
 
-    if (FW29_SD_SIZE(fd, &fsize) != 0u || fsize == 0u || fsize > (uint64_t)cap) {
+    if (FW29_SD_SIZE(fd, &fsize) != 0u || fsize > (uint64_t)cap) {
         (void)FW29_SD_CLOSE(fd, 0u);
         return (fsize > (uint64_t)cap) ? S5P_ERR_BAD_SIZE : S5P_ERR_NO_FILE;
+    }
+    if (fsize == 0u) {
+        (void)FW29_SD_CLOSE(fd, 0u);
+        *out_len = 0u;
+        return S5P_OK;
     }
 
     uint32_t want = (uint32_t)fsize;
@@ -855,13 +860,13 @@ static S5U_CODE int cam_dcim_find_cb(const uint8_t *raw128, const uintptr_t *inf
     return 1;
 }
 
-static S5U_CODE void cam_run_find(const char *pat, void *cb, void *ctx)
+static S5U_CODE int cam_run_find(const char *pat, void *cb, void *ctx)
 {
     uint32_t drv = 0u, hnd = 0u, found = 0u, extra = 0u;
     const char *rel = NULL;
     uint16_t flag = 0u;
     if (FW29_FS_PARSE_PATH(pat, &drv, &rel, &flag) != 0u || drv == 0u)
-        return;
+        return -1;
 
     fw29_find_spec_t spec;
     spec.pattern   = rel;
@@ -871,9 +876,10 @@ static S5U_CODE void cam_run_find(const char *pat, void *cb, void *ctx)
     spec.cb        = cb;
     spec.cb_ctx    = ctx;
 
-    (void)FW29_FS_FIND_FIRST(drv, &spec, &hnd, NULL, &found, NULL, &extra);
+    int rc = (int)FW29_FS_FIND_FIRST(drv, &spec, &hnd, NULL, &found, NULL, &extra);
     if (hnd != 0u)
         (void)FW29_FS_FIND_CLOSE(hnd, extra);
+    return rc;
 }
 
 /* Scan primary_drv (and alternate slot for single-slot/relay setups) to locate the
@@ -1860,6 +1866,8 @@ static S5U_CODE int cam_v12_install_one_hook(
     if (cave[0] != 0xFFFFFFFFu &&
         (cave[0] != FW29_VA_CAVE_LDR_PC || cave[1] != target_thumb))
         return -3;
+    if (cur == patch_u32 && cave[0] != FW29_VA_CAVE_LDR_PC)
+        return -3;
     if (check_only) return 0;
     if (cur == patch_u32)
         return 0;
@@ -1932,8 +1940,7 @@ typedef void (*fn_osd_dirty_t)(uint32_t dirty, uint32_t plane);
 #define FW29_UIST_ADDR         0x08A9288Cu /* 0x1001 == Live View */
 
 /* Synchronous s5_osd_mark_dirty tail hook @ 0x072899A6 -> 0x070DD1A0 cave.
- * Paints plugins synchronously right before Panasonic commits the dirty byte,
- * eliminating all flicker even during 60 fps focus-bar / live-view redraws. */
+ * Fallback painter and worker watchdog alongside the display-0 flip hook. */
 #define FW29_OSD_HOOK_ADDR     0x072899A6u
 #define FW29_OSD_HOOK_STOCK    0x47705450u /* strb r0, [r2, r1]; bx lr */
 #define FW29_OSD_HOOK_PATCH    0xBBFBF653u /* b.w 0x070DD1A0 */
@@ -2398,8 +2405,15 @@ S5U_CODE int s5u_v35_probe_dir_manifest(
 
     char pat[20];
     cam_v35_s5plug_path(pat, sizeof(pat), drive, "*", NULL);
-    cam_run_find(pat, (void *)(uintptr_t)&cam_v35_dir_find_cb, dl);
+    int find_rc = cam_run_find(pat, (void *)(uintptr_t)&cam_v35_dir_find_cb, dl);
     if (dl->has_list || dl->overflow) { *out_len = 0u; return 1; }
+    if (find_rc != 0) {
+        if (dl->count > 0u || (find_rc != 0xA405 && find_rc != 0xA406)) {
+            *out_len = 0u;
+            return 1;
+        }
+        return 0;
+    }
     if (dl->count == 0u) return 0;
 
     uint8_t ord[S5P_MAX_PLUGINS];

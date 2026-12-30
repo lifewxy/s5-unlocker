@@ -1,4 +1,4 @@
-// Independent port of #74's file semantics on the unified v3.5 ABI v1 extension.
+// Independent port of #74's file semantics on the unified ABI v1 service extension.
 // Uses only SDK types, zero camera addresses, dynamic init-time arena allocation,
 // and standard v1 hooks (registers both COLOUR_TABLE and a passive OSD hook).
 #include "v35_services.h"

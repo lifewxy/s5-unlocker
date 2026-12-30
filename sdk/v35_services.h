@@ -1,15 +1,15 @@
-// Unified v3.5 SDK extension contract on top of ABI v1 (S5P_ABI_VER == 1).
+// S5 Unlocker 3.2 extension contract on top of ABI v1 (S5P_ABI_VER == 1).
 // Offline/portable header: zero firmware addresses or direct device calls.
 //
-// Legacy 3.1.1 plugins continue to receive persistent &host->api unchanged
+// Legacy 3.1/3.1.1 plugins continue to receive persistent &host->api unchanged
 // (api_minor == 7 on 3.1.1, or 11 during AREA14 init).
 //
-// v3.5 plugins set S5P_CAP_V35_EXT (bit 14, non-exclusive) in their .S5P header.
-// On a v3.5 core, s5p_plugin_init(api, hooks) receives:
+// Plugins using the unified 3.2 services set S5P_CAP_V35_EXT (bit 14, non-exclusive) in their .S5P header.
+// On a 3.2+ core, s5p_plugin_init(api, hooks) receives:
 //   - api: persistent &host->api with api_minor temporarily raised to S5P_API_MINOR_V35 (0x80)
 //   - hooks: s5p_v35_init_t (s5p_hooks_t followed by S5P_V35_EXT_MAGIC, version, query_service)
 //
-// On an unmodified 3.1.1 core (api_minor == 7), s5p_v35_query() sees api_minor < 0x80
+// On an older 3.1/3.1.1 core (api_minor == 7), s5p_v35_query() sees api_minor < 0x80
 // and immediately returns NULL without reading past s5p_host_api_t or s5p_hooks_t.
 #pragma once
 

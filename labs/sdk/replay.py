@@ -290,7 +290,52 @@ def test(unified, stock, listing, sample, variants, fail_claim):
     for data, code in [(broken, -5), (b[:12] + words(65536) + b[16:], -8)]:
         r = session(data)
         assert not r.owner and r.error == code and r.used == base.used
-    print('PASS payload integrity and memory limit. Unified core', sha(unified[0]))
+
+    # Regression checks for 3.2 hotfix: LIST.TXT fail-closed + empty-cave hook guard.
+    for bad_list in (b'', b'A' * 513):
+        optout = Replay(unified, stock, bad_list, [])
+        assert optout.loaded == 0 and optout.bad == 0 and optout.used == 0
+
+    probe = Replay(unified, stock, b'', [])
+    u = probe.u
+    for page, size in ((0x0640F000, 8192), (0x06426000, 4096), (0x065D3000, 4096),
+                       (0x070DD000, 4096), (0x07289000, 4096)):
+        u.mem_map(page, size)
+    probe.mock(0x0640FF76, lambda *_: 0)
+    probe.mock(0x06410026, lambda *_: 0)
+    def parse_ok(_pat, drv_ptr, *_):
+        u.mem_write(drv_ptr, words(1))
+        return 0
+    probe.mock(0x06426DA6, parse_ok)
+    find_rc = [0xA401]
+    probe.mock(0x065D3C72, lambda *_: find_rc[0])
+    probe.mock(0x065D3D62, lambda *_: 0)
+
+    plat_cfs = PLAT + 64
+    u.mem_write(plat_cfs, words(probe.syms['cam_cfs_read_file'] | 1, 0, 0, 0))
+    u.mem_write(OUTPUT, words(99))
+    assert probe.call(probe.syms['s5u_v35_probe_dir_manifest'], ord('B'), SCRATCH, 512, OUTPUT, plat_cfs) == 1
+    assert probe.word(OUTPUT) == 0
+    find_rc[0] = 0xA405
+    assert probe.call(probe.syms['s5u_v35_probe_dir_manifest'], ord('B'), SCRATCH, 512, OUTPUT, plat_cfs) == 0
+
+    rt = MUTABLE + 0x314
+    u.mem_write(rt + 49, b'\x01\x00')
+    u.mem_write(0x070DD1A0, words(0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF))
+    u.mem_write(0x07289598, words(0xFE06F653))  # flip site already patched, cave still empty
+    u.mem_write(0x072899A6, words(0x47705450))  # dirty site stock
+    probe.call(probe.syms['cam_v11_install_osd_hook'], rt)
+    assert u.mem_read(rt + 50, 1)[0] == 0x01 and probe.word(0x070DD1A8) == 0xFFFFFFFF
+    assert probe.word(0x072899A6) == 0xBBFBF653 and probe.word(0x070DD1A0) == 0xF000F8DF
+
+    u.mem_write(rt + 49, b'\x01\x00')
+    u.mem_write(0x070DD1A0, words(0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF))
+    u.mem_write(0x07289598, words(0xFE8CF7FF))  # flip site stock
+    u.mem_write(0x072899A6, words(0x47705450))  # dirty site stock
+    probe.call(probe.syms['cam_v11_install_osd_hook'], rt)
+    assert u.mem_read(rt + 50, 1)[0] == 0x03
+    assert probe.word(0x070DD1A0) == 0xF000F8DF and probe.word(0x070DD1A8) == 0xF000F8DF
+    print('PASS payload integrity, memory limit, and 3.2 hotfix ARM regressions. Unified core', sha(unified[0]))
 
 
 if __name__ == '__main__':
