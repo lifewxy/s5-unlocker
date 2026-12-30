@@ -1,6 +1,6 @@
 #include "s5p_host.h"
 #include "colour.h"
-#ifdef S5U_V35
+#ifdef S5U_STAGE2
 #include "v35_services.h"
 __attribute__((visibility("hidden"))) void s5u_v35_begin_init(s5p_host_t *, uint8_t *, uint32_t);
 __attribute__((visibility("hidden"))) void s5u_v35_end_init(s5p_host_t *, int);
@@ -263,7 +263,7 @@ S5P_CODE int s5p_host_load_image(s5p_host_t *host,
         plat->cache_sync(dst, total_bytes, plat->ctx);
     }
 
-#ifdef S5U_V35
+#ifdef S5U_STAGE2
     union {
         colour_init_t colour;
         s5p_v35_init_t v35;
@@ -284,16 +284,12 @@ S5P_CODE int s5p_host_load_image(s5p_host_t *host,
     uint8_t original_minor = host->api.api_minor;
     if (hdr.flags == S5P_CAP_BAYER16 && original_minor == COLOUR_MINOR)
         host->api.api_minor = COLOUR_MINOR + 4u;
-#ifdef S5U_V35
     if ((hdr.flags & S5P_CAP_V35_EXT) != 0u) {
         host->api.api_minor = S5P_API_MINOR_V35;
         init_u.v35.ext_magic = S5P_V35_EXT_MAGIC;
         init_u.v35.ext_version = S5P_V35_EXT_VER;
         init_u.v35.query_service = s5u_v35_query_service;
     }
-#endif
-#endif
-#ifdef S5U_V35
     host->arena_cursor = load_off + total_bytes;
     s5u_v35_begin_init(host, dst, hdr.payload_size);
 #endif
@@ -325,7 +321,7 @@ S5P_CODE int s5p_host_load_image(s5p_host_t *host,
         s5u_finish_looks(init_rc == S5P_OK);
     }
 #endif
-#ifdef S5U_V35
+#ifdef S5U_STAGE2
     s5u_v35_end_init(host, init_rc == S5P_OK);
     if (init_rc != S5P_OK) {
         /* Roll back static payload, dynamic arena_alloc bytes, and claimed port. */
@@ -352,7 +348,7 @@ S5P_CODE int s5p_host_load_image(s5p_host_t *host,
     slot->name[S5P_NAME_MAX - 1u] = '\0';
     slot->flags = hdr.flags;
     slot->load_offset = load_off;
-#ifdef S5U_V35
+#ifdef S5U_STAGE2
     slot->total_bytes = host->arena_cursor - load_off;
     slot->hooks = init.hooks;
     #undef init
@@ -438,7 +434,7 @@ static S5P_CODE int probe_drive(s5p_host_t *host,
         uint8_t *list_buf = scratch_buf + plugin_cap;
         uint32_t list_len = 0u;
         int have_list = (plat->read_file(list_path, list_buf, list_cap, &list_len, plat->ctx) == S5P_OK);
-#ifdef S5U_V35
+#ifdef S5U_STAGE2
         if (!have_list) {
             have_list = s5u_v35_probe_dir_manifest(drive, list_buf, list_cap, &list_len, plat);
         }

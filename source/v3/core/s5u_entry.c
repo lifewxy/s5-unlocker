@@ -61,17 +61,13 @@ struct s5u_rt_state {
     char     last_clip_path[64]; /* prevents clobbering prior clip .gcsv if new .MOV lags */
 };
 
-#ifdef S5U_V35
 #define S5U_V35_TYPES
 #include "v35_runtime.h"
-#endif
 
 struct s5u_host_bundle {
     s5p_host_t          host;
     struct s5u_rt_state rt;
-#ifdef S5U_V35
     S5uV35Runtime       v35;
-#endif
 };
 
 union s5u_host_region {
@@ -103,9 +99,7 @@ _Static_assert(offsetof(struct s5u_mutable_region, plugin_host.b.host.plugins) =
 _Static_assert(sizeof(s5p_loaded_plugin_t) == 52, "diagnostics plugin stride");
 _Static_assert(offsetof(struct s5u_mutable_region, plugin_host.b.rt) == 0x314, "diagnostics runtime");
 _Static_assert(sizeof(struct s5u_host_bundle) <= 768u, "s5p_host_t + rt must fit in 768 B ARM32 host region");
-#ifdef S5U_V35
 _Static_assert(offsetof(struct s5u_host_bundle, v35) == 656u, "v35 runtime offset");
-#endif
 _Static_assert(offsetof(struct s5u_mutable_region, cfg_scratch) == S5U_OFF_CFG_SCRATCH, "cfg scratch offset");
 _Static_assert(offsetof(struct s5u_mutable_region, stack_canary) == S5U_OFF_STACK, "stack offset");
 _Static_assert(sizeof(struct s5u_mutable_region) == S5U_MUTABLE_SIZE, "mutable region must be 4 KiB");
@@ -1945,20 +1939,16 @@ typedef void (*fn_osd_dirty_t)(uint32_t dirty, uint32_t plane);
 #define FW29_OSD_CAVE_ADDR     0x070DD1A0u /* dirty-hook trampoline */
 
 #define S5U_OSD_DIRTY_HOOK_INSTALLED 0x01u
-#ifdef S5U_V35
 /* Paint display 0 immediately before the compositor flips it visible.
- * The cave is separate from the dirty hook (0x070DD1A0) and v3.5 LUT caves. */
+ * The cave is separate from the dirty hook (0x070DD1A0) and LUT caves. */
 #define FW29_OSD_FLIP_CAVE_ADDR 0x070DD1A8u
 #define FW29_OSD_FLIP_SITE0     0x07289598u
 #define FW29_OSD_FLIP_STOCK0    0xFE8CF7FFu
 #define FW29_OSD_FLIP_PATCH0    0xFE06F653u
 #define S5U_OSD_FLIP_HOOK_INSTALLED  0x02u
-#endif
 
 extern void cam_osd_dirty_hook_asm(void) __attribute__((visibility("hidden")));
-#ifdef S5U_V35
 extern void cam_osd_flip_hook_asm(void) __attribute__((visibility("hidden")));
-#endif
 
 static S5U_CODE int cam_osd_surface_ok(const struct fw29_osd_surface *s)
 {
@@ -1974,11 +1964,7 @@ static S5U_CODE int cam_osd_surface_ok(const struct fw29_osd_surface *s)
     return (s->width == 512u && s->height == 384u && s->pitch == 512u) ? 1 : 0;
 }
 
-#ifdef S5U_V35
 static S5U_CODE void cam_v11_paint_osd_now(struct s5u_mutable_region *mem, uint8_t is_recording, const struct fw29_osd_surface *target)
-#else
-static S5U_CODE void cam_v11_paint_osd_now(struct s5u_mutable_region *mem, uint8_t is_recording)
-#endif
 {
     s5p_host_t *host = &mem->plugin_host.b.host;
     uint16_t uist = *(const volatile uint16_t *)(uintptr_t)FW29_UIST_ADDR;
@@ -2013,7 +1999,6 @@ static S5U_CODE void cam_v11_paint_osd_now(struct s5u_mutable_region *mem, uint8
     s5p_osd_metrics_t frame = {
         {s0->fb, 512u, 384u, 512u, 1u, flags}, cam_live_iso(), us
     };
-#ifdef S5U_V35
     /* The dirty-hook fallback paints both ping-pong buffers. */
     if (target == NULL) {
         s5p_dispatch_osd_paint(host, &frame.surface, &info);
@@ -2029,13 +2014,6 @@ static S5U_CODE void cam_v11_paint_osd_now(struct s5u_mutable_region *mem, uint8
         return;
     }
     s5p_dispatch_osd_paint(host, &frame.surface, &info);
-#else
-    /* Preserve the original 3.1.1 behavior: paint both ping-pong buffers. */
-    s5p_dispatch_osd_paint(host, &frame.surface, &info);
-    frame.surface.fb = s1->fb;
-    frame.surface.reserved |= S5P_OSD_SECOND;
-    s5p_dispatch_osd_paint(host, &frame.surface, &info);
-#endif
 }
 
 static S5U_CODE void s5u_start_worker_task(struct s5u_mutable_region *mem);
@@ -2063,23 +2041,15 @@ S5U_CODE void cam_v11_osd_dirty_hook(uint32_t dirty, uint32_t plane)
             s5u_start_worker_task(mem);
         }
     }
-#ifdef S5U_V35
     /* If the compositor hook could not be installed, retain the dirty-hook
      * path as a safe fallback and paint both display-0 ping-pong buffers. */
     if (rt->osd_has_painters &&
         (rt->osd_hook_installed & S5U_OSD_FLIP_HOOK_INSTALLED) == 0u) {
         cam_v11_paint_osd_now(mem, rt->rec_active, NULL);
     }
-#else
-    /* Keep the original 3.1.1 dirty-hook paint path unchanged. */
-    if (rt->osd_has_painters) {
-        cam_v11_paint_osd_now(mem, rt->rec_active);
-    }
-#endif
     rt->osd_in_hook = 0u;
 }
 
-#ifdef S5U_V35
 /* Called immediately before the compositor makes this surface visible. */
 S5U_CODE void cam_v11_osd_flip_hook(const struct fw29_osd_surface *surface)
 {
@@ -2115,22 +2085,15 @@ static S5U_CODE int cam_v11_install_flip_hook(void)
     __asm__ volatile ("msr cpsr_c, %0" :: "r"(cpsr) : "memory");
     return 1;
 }
-#endif /* S5U_V35 */
 
 static S5U_CODE void cam_v11_install_osd_hook(struct s5u_rt_state *rt)
 {
-#ifdef S5U_V35
     if ((rt->osd_hook_installed & S5U_OSD_DIRTY_HOOK_INSTALLED) != 0u)
-#else
-    if (rt->osd_hook_installed)
-#endif
         return;
-#ifdef S5U_V35
     if (rt->osd_has_painters &&
         cam_v11_install_flip_hook()) {
         rt->osd_hook_installed |= S5U_OSD_FLIP_HOOK_INSTALLED;
     }
-#endif
     volatile uint16_t *hook = (volatile uint16_t *)(uintptr_t)FW29_OSD_HOOK_ADDR;
     uint32_t cur = (uint32_t)hook[0] | ((uint32_t)hook[1] << 16);
     volatile uint32_t *cave = (volatile uint32_t *)(uintptr_t)FW29_OSD_CAVE_ADDR;
@@ -2143,11 +2106,7 @@ static S5U_CODE void cam_v11_install_osd_hook(struct s5u_rt_state *rt)
     if (cur == FW29_OSD_HOOK_PATCH &&
         cave[0] == FW29_VA_CAVE_LDR_PC &&
         cave[1] == want_target) {
-#ifdef S5U_V35
         rt->osd_hook_installed |= S5U_OSD_DIRTY_HOOK_INSTALLED;
-#else
-        rt->osd_hook_installed = 1u;
-#endif
         return;
     }
 
@@ -2164,11 +2123,7 @@ static S5U_CODE void cam_v11_install_osd_hook(struct s5u_rt_state *rt)
     FW29_DCACHE_CLEAN();
     FW29_ICACHE_INVAL();
     __asm__ volatile ("msr cpsr_c, %0" :: "r"(cpsr) : "memory");
-#ifdef S5U_V35
     rt->osd_hook_installed |= S5U_OSD_DIRTY_HOOK_INSTALLED;
-#else
-    rt->osd_hook_installed = 1u;
-#endif
 }
 
 static S5U_CODE void cam_v11_maybe_paint_osd(struct s5u_mutable_region *mem, uint8_t is_recording)
@@ -2176,18 +2131,10 @@ static S5U_CODE void cam_v11_maybe_paint_osd(struct s5u_mutable_region *mem, uin
     struct s5u_rt_state *rt = &mem->plugin_host.b.rt;
     if (!rt->osd_has_painters)
         return;
-#ifdef S5U_V35
     if ((rt->osd_hook_installed & S5U_OSD_DIRTY_HOOK_INSTALLED) == 0u) {
-#else
-    if (!rt->osd_hook_installed) {
-#endif
         cam_v11_install_osd_hook(rt);
     }
-#ifdef S5U_V35
     if ((rt->osd_hook_installed & S5U_OSD_DIRTY_HOOK_INSTALLED) != 0u) {
-#else
-    if (rt->osd_hook_installed) {
-#endif
         /* Hook synchronously paints on every Panasonic GUI redraw; worker only
          * nudges FW29_OSD_DIRTY when a plugin changed state or at 2 Hz keepalive. */
         if (rt->osd_force_refresh != 0u || (rt->worker_ticks & 31u) == 0u) {
@@ -2200,11 +2147,9 @@ static S5U_CODE void cam_v11_maybe_paint_osd(struct s5u_mutable_region *mem, uin
         }
         return;
     }
-#ifdef S5U_V35
-    (void)is_recording;
-#else
-    cam_v11_paint_osd_now(mem, is_recording);
-#endif
+    if ((rt->osd_hook_installed & S5U_OSD_FLIP_HOOK_INSTALLED) == 0u) {
+        cam_v11_paint_osd_now(mem, is_recording, NULL);
+    }
     FW29_OSD_DIRTY(1u, 0u);
 }
 #endif /* S5U_STAGE2 */
@@ -2351,7 +2296,6 @@ static S5U_CODE void s5u_start_worker_task(struct s5u_mutable_region *mem)
     mem->mailbox.v3.reserved[0] = (uint32_t)tid;
 }
 
-#ifdef S5U_V35
 #define S5U_V35_IMPL
 #include "v35_runtime.h"
 
@@ -2588,7 +2532,6 @@ static S5U_CODE void cam_v35_install_lut_hooks(void)
             return;
     }
 }
-#endif
 
 S5U_CODE uint32_t s5u_entry(uint32_t loaded_slot)
 {
@@ -2673,9 +2616,7 @@ S5U_CODE uint32_t s5u_entry(uint32_t loaded_slot)
 
     /* Pass uncached alias (0x87F00000) for SD DMA scratch so FW29_SD_READ bytes
      * are immediately visible to s5p_host_load_image without stale D-cache lines. */
-#ifdef S5U_V35
     s5u_v35_setup(&mem->plugin_host.b.host, cam_v35_asset_name, cam_v35_asset_read, 1u);
-#endif
     uint32_t rc = s5u_boot_plugin_host(
         mem,
         loaded_slot,
@@ -2705,11 +2646,9 @@ S5U_CODE uint32_t s5u_entry(uint32_t loaded_slot)
     if ((mem->plugin_host.b.host.claimed_caps & S5P_CAP_SHUTTER_TG) != 0u) {
         (void)cam_v11_install_shs1_hook();
     }
-#ifdef S5U_V35
     if (mem->plugin_host.b.v35.colour_owner != NULL) {
         cam_v35_install_lut_hooks();
     }
-#endif
     // Look installation is checked by the setter. A second unconditional
     // pass here could modify stock slots or hide a failed initialization.
 #endif

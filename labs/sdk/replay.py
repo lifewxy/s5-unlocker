@@ -188,21 +188,17 @@ class Replay:
         return bytes(u.mem_read(OSD_FB, 32 * 32))
 
 
-def test(original, trial, stock, listing, sample, variants, fail_claim):
+def test(unified, stock, listing, sample, variants, fail_claim):
     a, b = variants
     supplied = [('Sample_32.BIN', sample)]
 
-    def session(plugin=b, files=supplied, core=trial, **kw):
+    def session(plugin=b, files=supplied, core=unified, **kw):
         return Replay(core, {**stock, 'LOOKS.S5P': plugin}, listing + b'LOOKS.S5P\n', files, **kw)
 
-    base = Replay(original, stock, listing, [], api_minor=COLOUR_MINOR)
-    assert base.loaded == 5 and base.bad == 0 and base.used == 18868
+    base = Replay(unified, stock, listing, [], api_minor=COLOUR_MINOR)
+    assert base.loaded == 5 and base.bad == 0 and base.used == 18868 and not base.owner
+    base.verify_post_init_callbacks()
     print('Stock pack', base.names, base.used)
-
-    old = session(core=original, api_minor=COLOUR_MINOR)
-    assert old.loaded == 5 and old.names == base.names and old.bad == 1 and old.used == base.used and not old.owner
-    old.verify_post_init_callbacks()
-    print('PASS released 3.1.1 core (api_minor=7) cleanly rejects v3.5 plugin without faulting')
 
     for plugin in variants:
         r = session(plugin)
@@ -240,13 +236,13 @@ def test(original, trial, stock, listing, sample, variants, fail_claim):
     print('PASS update A to B, 9 styles x 2 tables, dynamic arena_alloc, no callback file I/O')
 
     import comparison, discovery
-    comparison.camera_hook_cases(Replay, trial, stock, listing, b, many)
-    discovery.check(Replay, trial, stock, listing, b, supplied)
+    comparison.camera_hook_cases(Replay, unified, stock, listing, b, many)
+    discovery.check(Replay, unified, stock, listing, b, supplied)
 
-    r_fail = Replay(trial, {**stock, 'FAIL.S5P': fail_claim}, listing + b'FAIL.S5P\n', supplied)
+    r_fail = Replay(unified, {**stock, 'FAIL.S5P': fail_claim}, listing + b'FAIL.S5P\n', supplied)
     assert r_fail.loaded == 5 and r_fail.bad == 1 and r_fail.used == base.used and not r_fail.owner
     assert r_fail.u.mem_read(ARENA + r_fail.used, 65536 - r_fail.used) == bytes(65536 - r_fail.used)
-    r_recover = Replay(trial, {**stock, 'FAIL.S5P': fail_claim, 'LOOKS.S5P': b},
+    r_recover = Replay(unified, {**stock, 'FAIL.S5P': fail_claim, 'LOOKS.S5P': b},
                        listing + b'FAIL.S5P\nLOOKS.S5P\n', supplied)
     assert r_recover.loaded == 6 and r_recover.bad == 1 and r_recover.owner != 0
     r_recover.check(32, 1, sample)
@@ -281,11 +277,11 @@ def test(original, trial, stock, listing, sample, variants, fail_claim):
         return data[:28] + name.ljust(16, b'\0') + data[44:]
 
     files = {**stock, 'A.S5P': a, 'B.S5P': rename(b, b'other')}
-    r = Replay(trial, files, b'A.S5P\nB.S5P\n' + listing, many)
+    r = Replay(unified, files, b'A.S5P\nB.S5P\n' + listing, many)
     assert r.loaded == 6 and r.bad == 1 and r.error == -7 and r.names[1:] == base.names
     r.check(32, 1, sample)
     r.check(31, 1)
-    bad = Replay(trial, files, b'A.S5P\nB.S5P\n' + listing, many[:1])
+    bad = Replay(unified, files, b'A.S5P\nB.S5P\n' + listing, many[:1])
     assert bad.loaded == 6 and bad.bad == 1 and bad.names[0] == 'other'
     bad.check(31, 1, fixture(31))
     print('PASS exclusive owner, failed owner releases claim, changed load order')
@@ -294,7 +290,7 @@ def test(original, trial, stock, listing, sample, variants, fail_claim):
     for data, code in [(broken, -5), (b[:12] + words(65536) + b[16:], -8)]:
         r = session(data)
         assert not r.owner and r.error == code and r.used == base.used
-    print('PASS payload integrity and memory limit. Unified v3.5 trial core', sha(trial[0]))
+    print('PASS payload integrity and memory limit. Unified core', sha(unified[0]))
 
 
 if __name__ == '__main__':

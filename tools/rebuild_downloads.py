@@ -27,12 +27,12 @@ OUTPUT = ROOT / '.build/downloads'
 # Only explicitly named inputs can enter a release, even in a dirty working tree.
 INPUTS = {
     '': 'LICENSE',
-    'sdk': 'SDK_3_1.md SDK_3_5.md colour.h colour_port.h pack_s5p.py s5p_abi.h v35_services.h',
+    'sdk': 'SDK.md colour.h colour_port.h pack_s5p.py s5p_abi.h v35_services.h',
     'source': 'build.py',
     'source/installer': 'mf24.S stubs.py',
     'source/v3/core': ('build_s5u_v11.py colour_engine.h live.h look_bank.h look_save.h '
                        'look_stages.h paired.h relative.h s5_camera_hooks.h s5u_abi.h '
-                       's5u_entry.c s5u_stage1.c save_live.h stage.s stage2.s stage2_v35.s '
+                       's5u_entry.c s5u_stage1.c save_live.h stage.s stage2.s '
                        'v35_runtime.h'),
     'source/v3/loader': 'pack_s5u.py',
     'source/v3/plugins': ('aria.c bayer16.c falseclr.c gyroflow.c input.h mode.h '

@@ -2,9 +2,9 @@
 
 This directory links to independent work. A listing is optional. Authors publish updates and handle support in their own repositories. A listing does not imply a security review — native `.S5P` plugins share memory with the camera runtime.
 
-## Research to follow
+## Reference plugins
 
-- [Roki’s real-time LUT work](https://github.com/rileydeacon/s5-unlocker/issues/74) inspired the [unified v3.5 SDK example](../labs/sdk/). It depends on runtime changes and is not a drop-in plugin for the released 3.1.1 pack.
+- [Roki’s real-time LUT work](https://github.com/rileydeacon/s5-unlocker/issues/74) inspired the [unified service SDK example](../labs/sdk/). The current `S5UCORE.BIN` in the [S5 Plugin Pack](../docs/downloads/S5-Plugin-Pack.zip) includes `S5U_SVC_CORE`, `COLOUR_TABLE`, and drop-in `.S5P` discovery so service plugins run without a custom core.
 
 ## List a project
 

@@ -288,24 +288,19 @@ def build_stage1(work: pathlib.Path, tc: str = "macos") -> bytes:
     return packer.pack_s5u(payload)
 
 
-def build_stage2(work: pathlib.Path, tc: str = "macos", v35: bool = False) -> bytes:
+def build_stage2(work: pathlib.Path, tc: str = "macos") -> bytes:
     stage2_o = work / "stage2_stub.o"
-    stage2_v35_o = work / "stage2_v35.o"
     entry_o = work / "s5u_entry_v11.o"
     host_o = work / "s5p_host_v11.o"
-    extra_defs = ("-DS5U_V35",) if v35 else ()
     if tc == "macos":
         macho = work / "stage2.macho"
         subprocess.run(["xcrun", "clang", *ARM_FLAGS, "-c", str(HERE / "stage2.s"), "-o", str(stage2_o)], check=True)
         objs = [str(stage2_o)]
-        if v35:
-            subprocess.run(["xcrun", "clang", *ARM_FLAGS, "-c", str(HERE / "stage2_v35.s"), "-o", str(stage2_v35_o)], check=True)
-            objs.append(str(stage2_v35_o))
         for src, dst in ((HERE / "s5u_entry.c", entry_o), (PLUGINS_DIR / "s5p_host.c", host_o)):
             subprocess.run(
                 [
                     "xcrun", "clang", *ARM_FLAGS, *C_FLAGS, *BARE_FLAGS,
-                    "-DS5U_CAMERA", "-DS5U_STAGE2", *extra_defs,
+                    "-DS5U_CAMERA", "-DS5U_STAGE2",
                     f"-I{HERE}", f"-I{PLUGINS_DIR}", f"-I{SDK_DIR}", "-fstack-usage",
                     "-c", str(src), "-o", str(dst),
                 ],
@@ -333,16 +328,11 @@ def build_stage2(work: pathlib.Path, tc: str = "macos", v35: bool = False) -> by
     elf = work / "stage2.elf"
     subprocess.run([*cc, *ELF_COMMON_FLAGS, "-c", str(elf_s), "-o", str(stage2_o)], check=True)
     objs = [str(stage2_o)]
-    if v35:
-        v35_s = work / "stage2_v35_elf.s"
-        v35_s.write_text(macho_asm_to_elf((HERE / "stage2_v35.s").read_text(encoding="ascii"), is_entry=False), encoding="ascii")
-        subprocess.run([*cc, *ELF_COMMON_FLAGS, "-c", str(v35_s), "-o", str(stage2_v35_o)], check=True)
-        objs.append(str(stage2_v35_o))
     for src, dst in ((HERE / "s5u_entry.c", entry_o), (PLUGINS_DIR / "s5p_host.c", host_o)):
         subprocess.run(
             [
                 *cc, *ELF_COMMON_FLAGS, *C_FLAGS,
-                "-DS5U_CAMERA", "-DS5U_STAGE2", *extra_defs,
+                "-DS5U_CAMERA", "-DS5U_STAGE2",
                 f"-I{HERE}", f"-I{PLUGINS_DIR}", f"-I{SDK_DIR}", "-fstack-usage",
                 "-c", str(src), "-o", str(dst),
             ],
@@ -361,16 +351,15 @@ def build_stage2(work: pathlib.Path, tc: str = "macos", v35: bool = False) -> by
 def main() -> int:
     ap = argparse.ArgumentParser(description="Build Stage-1 S5U.BIN and Stage-2 S5UCORE.BIN")
     ap.add_argument("--toolchain", choices=("auto", "macos", "gcc", "llvm"), default="auto")
-    ap.add_argument("--v35", action="store_true", help="Build v3.5 S5UCORE.BIN (unified ABI v1 + services)")
     args = ap.parse_args()
     tc = detect_toolchain(args.toolchain)
 
-    out_dir = (HERE.parents[1] / ".build" / "v3" / "v35") if args.v35 else BUILD_V11
+    out_dir = BUILD_V11
     out_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as td:
         work = pathlib.Path(td)
         s1_bin = build_stage1(work, tc=tc)
-        s2_bin = build_stage2(work, tc=tc, v35=args.v35)
+        s2_bin = build_stage2(work, tc=tc)
 
     s1_out = out_dir / "S5U.BIN"
     s2_out = out_dir / "S5UCORE.BIN"

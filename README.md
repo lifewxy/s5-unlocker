@@ -36,7 +36,7 @@
 
 ## Camera plugins & AREA 14
 
-Plugins run on **Always On** using the free [3.1.1 plugin pack](https://rileydeacon.github.io/s5-unlocker/downloads/S5-Plugin-Pack.zip). Follow the [SD card setup guide](https://rileydeacon.github.io/s5-unlocker/downloads/) for installation and controls.
+Plugins run on **Always On** using the free [S5 Plugin Pack](https://rileydeacon.github.io/s5-unlocker/downloads/S5-Plugin-Pack.zip) (versioned independently from the unlocker installer). Follow the [SD card setup guide](https://rileydeacon.github.io/s5-unlocker/downloads/) for installation and controls.
 
 Insert the plugin card before powering on. **After each cold boot or battery swap**, open **Menu → Video → Rec Quality** once and return to standby to start the plugins.
 
@@ -52,7 +52,7 @@ Insert the plugin card before powering on. **After each cold boot or battery swa
 
 Back up your SD card first.
 
-- **From 3.1 or early 3.1.1 (Always On):** Download the [3.1.1 plugin pack](https://rileydeacon.github.io/s5-unlocker/downloads/S5-Plugin-Pack.zip) and replace `S5UCORE.BIN` and `ARIA.S5P` in `S5PLUG` (early 3.1.1 cards only need `S5UCORE.BIN`). No camera reinstall needed.
+- **From 3.1 or earlier 3.1.1 packs (Always On):** Download the latest [S5 Plugin Pack](https://rileydeacon.github.io/s5-unlocker/downloads/S5-Plugin-Pack.zip) and replace `S5UCORE.BIN` (and `ARIA.S5P` if coming from 3.1) in `S5PLUG`. No camera reinstall needed.
 - **From 3.0 or earlier (Always On):** Switch to a factory video mode, wait for card activity to stop, power off, unplug USB-C, remove both SD cards, and pull the battery for 5 seconds. Reinsert the battery with both slots empty, boot into Service Mode, open [S5 Unlocker](https://rileydeacon.github.io/s5-unlocker/), and choose **Update or change setup**.
 - **Temporary installs:** Just run the current web tool again.
 
@@ -86,7 +86,7 @@ Matching S5 footage to a Blackmagic Cinema Camera 6K? See John Druzbik’s [free
 ## For developers
 
 - **Web tools:** [docs/index.html](docs/index.html) (installer) and [docs/area14/](docs/area14/) (AREA 14) are plain static files with zero build step.
-- **Camera plugins & SDK:** Build `.S5P` plugins on macOS, Linux, or Windows using the [3.1 SDK](sdk/SDK_3_1.md), or publish independent plugins in the [community directory](community/).
+- **Camera plugins & SDK:** Build `.S5P` plugins on macOS, Linux, or Windows using the [Plugin SDK](sdk/SDK.md), or publish independent plugins in the [community directory](community/).
 - **Contributing & tests:** Read [CONTRIBUTING.md](CONTRIBUTING.md) to run the offline verification suite (`python3 -B verify.py`). *(Historical LIMAT and `cinename` studies are preserved under tag [`v3.1.1-labs-archive`](https://github.com/rileydeacon/s5-unlocker/tree/v3.1.1-labs-archive/labs).)*
 
 ## Credits

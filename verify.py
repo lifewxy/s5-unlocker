@@ -26,8 +26,8 @@ def portable():
 
     # Check the actual release on every platform, regardless of compiler or ZIP compression.
     pack = (SITE / PACK).read_bytes()
-    if hashlib.sha256(pack).hexdigest() != 'a3b82bfcfba8dc816f57bb21031346fd9d97b15a4dc1e8249bcf7c606429361e':
-        raise ValueError('Camera pack differs from the 3.1.1 release')
+    if hashlib.sha256(pack).hexdigest() != 'a0199564824fd745654fbecf7af608b67e1caff44a28ab70529e1122f36f296a':
+        raise ValueError('Camera pack differs from the shipped release')
     for name, data in package_downloads(pack).items():
         if name == PACK:
             continue
@@ -35,7 +35,7 @@ def portable():
             if actual.namelist() != expected.namelist() or any(
                     actual.read(f) != expected.read(f) for f in expected.namelist()):
                 raise ValueError(f'{name} contents differ from the source tree')
-    print('PASS original 3.1.1 pack and all offline and source archive members', flush=True)
+    print('PASS plugin pack and all offline and source archive members', flush=True)
 
     # Ensure single canonical SDK headers (no stale duplicates)
     for rel in ('source/v3/plugins/s5p_abi.h', 'source/v3/plugins/pack_s5p.py', 'source/v3/plugins/colour.h',
@@ -75,7 +75,7 @@ def camera_build():
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--mac', action='store_true', help='also rebuild 3.1.1 camera binaries and examples')
+    parser.add_argument('--mac', action='store_true', help='also rebuild camera binaries and examples')
     parser.add_argument('--arm', action='store_true', help='optional macOS SDK replay with Unicorn')
     args = parser.parse_args()
     portable()

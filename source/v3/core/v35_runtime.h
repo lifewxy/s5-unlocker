@@ -1,4 +1,4 @@
-// Host-side v3.5 service registry compiled into S5UCORE.BIN when built with -DS5U_V35.
+// Host-side service registry compiled into S5UCORE.BIN.
 // Include once with S5U_V35_TYPES before struct s5u_host_bundle, and once with S5U_V35_IMPL after.
 
 #ifdef S5U_V35_TYPES

@@ -1,4 +1,4 @@
-"""Compile v3.5 unified ABI v1 core and LUT plugin variants into temp storage."""
+"""Compile unified S5UCORE.BIN and LUT plugin variants into temp storage."""
 import hashlib
 import importlib
 from pathlib import Path
@@ -15,14 +15,15 @@ PACK = PUB / 'docs/downloads/S5-Plugin-Pack.zip'
 
 S5P_CAP_V35_EXT = 1 << 14
 
-# xcrun nm -n stage2.macho from the byte-identical 3.1.1 reference build.
+# xcrun nm -n stage2.macho from the reference unified S5UCORE.BIN build.
 # Never use another compiler's symbol addresses with the shipped image.
 RELEASE_SYMBOLS = {
-    's5u_register_bank': 0x07EE8A2A, 's5u_stage_look': 0x07EE99BA,
-    's5u_finish_looks': 0x07EE9A2A, 's5p_host_init': 0x07EEC3D8,
-    's5p_host_probe_sd': 0x07EEC87A, 's5p_dispatch_standby_tick': 0x07EECAF4,
-    's5p_dispatch_rec_start': 0x07EECB22, 's5p_dispatch_rec_frame': 0x07EECB50,
-    's5p_dispatch_rec_stop': 0x07EECB7E, 's5p_dispatch_osd_paint': 0x07EECBAC,
+    's5u_register_bank': 0x07EE8A5E, 's5u_stage_look': 0x07EE99EE,
+    's5u_finish_looks': 0x07EE9A5E, 's5p_host_init': 0x07EECE6C,
+    's5p_host_probe_sd': 0x07EED36C, 's5p_dispatch_standby_tick': 0x07EED628,
+    's5p_dispatch_rec_start': 0x07EED656, 's5p_dispatch_rec_frame': 0x07EED684,
+    's5p_dispatch_rec_stop': 0x07EED6B2, 's5p_dispatch_osd_paint': 0x07EED6E0,
+    's5u_v35_setup': 0x07EE9E8E, 's5u_v35_dispatch_colour': 0x07EEA008,
 }
 
 
@@ -66,26 +67,26 @@ def compile_all(tmp):
     builder = importlib.import_module('build_s5u_v11')
     pack = importlib.import_module('pack_s5p')
 
-    def link(v35):
-        work = tmp / ('v35' if v35 else 'v11')
+    def link():
+        work = tmp / 'core'
         work.mkdir(exist_ok=True)
-        data = builder.build_stage2(work, v35=v35)
+        data = builder.build_stage2(work)
         nm = subprocess.check_output(['xcrun', 'nm', '-n', work / 'stage2.macho'], text=True)
         symbols = {parts[2].lstrip('_'): int(parts[0], 16) for line in nm.splitlines()
                    if len(parts := line.split()) == 3 and parts[1] in ('t', 'T', 's', 'S')}
         return data, symbols
 
-    assert sha(shipped) == '1446672d963d088c2190798597290e147bf964f4ad01ebe3b75690d520898fe5'
-    original = shipped, RELEASE_SYMBOLS
-    rebuilt, symbols = link(False)
+    assert sha(shipped) == '6bb3294c43ecd5f8ceb735f7ab00b8a9e888b6563bdb1f066ca9516b5feb647b'
+    rebuilt, symbols = link()
     if rebuilt == shipped:
         assert all(symbols[k] == v for k, v in RELEASE_SYMBOLS.items())
-        print('3.1.1 core reproduced byte-for-byte', sha(shipped))
+        unified = (rebuilt, symbols)
+        print('Unified core reproduced byte-for-byte', sha(shipped))
     else:
-        print('Local build differs. Replaying the pinned 3.1.1 release', sha(shipped))
-    trial = link(True)
-    print('v3.5 core', sha(trial[0]), 'payload', len(trial[0]) - 64,
-          'delta', len(trial[0]) - len(shipped), 'remaining', 23552 - len(trial[0]))
+        unified = (shipped, RELEASE_SYMBOLS)
+        print('Local build differs. Replaying the pinned shipped core', sha(shipped))
+    print('Unified core', sha(unified[0]), 'payload', len(unified[0]) - 64,
+          'remaining', 23552 - len(unified[0]))
 
     variants = []
     for tag in ('A', 'B'):
@@ -106,7 +107,7 @@ def compile_all(tmp):
     fail_out = tmp / 'fail_claim.s5p'
     pack.build_plugin(fail_src, fail_out, 'failclaim', S5P_CAP_V35_EXT)
 
-    return original, trial, stock, listing, sample, variants, fail_out.read_bytes()
+    return unified, stock, listing, sample, variants, fail_out.read_bytes()
 
 
 if __name__ == '__main__':

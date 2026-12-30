@@ -23,10 +23,8 @@ jobs:
           persist-credentials: false
       - name: Install GNU Arm Embedded toolchain
         run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi binutils-arm-none-eabi
-      - name: Build Stage-1, Stage-2 (3.1.1 + v3.5), and stock plugins (GCC ELF)
-        run: |
-          python3 -B source/build.py --toolchain gcc
-          python3 -B source/build.py --v35 --toolchain gcc
+      - name: Build Stage-1, Stage-2, and stock plugins (GCC ELF)
+        run: python3 -B source/build.py --toolchain gcc
       - name: Build example plugins (GCC ELF)
         run: |
           python3 -B sdk/pack_s5p.py labs/plugins/temp.c --name temp --flags 1 --toolchain gcc --out .build/TEMP_GCC.S5P
@@ -40,10 +38,8 @@ jobs:
           persist-credentials: false
       - name: Install LLVM ARM toolchain
         run: sudo apt-get update && sudo apt-get install -y clang lld
-      - name: Build Stage-1, Stage-2 (3.1.1 + v3.5), and stock plugins (LLVM ELF)
-        run: |
-          python3 -B source/build.py --toolchain llvm
-          python3 -B source/build.py --v35 --toolchain llvm
+      - name: Build Stage-1, Stage-2, and stock plugins (LLVM ELF)
+        run: python3 -B source/build.py --toolchain llvm
       - name: Build example plugins (LLVM ELF)
         run: |
           python3 -B sdk/pack_s5p.py labs/plugins/temp.c --name temp --flags 1 --toolchain llvm --out .build/TEMP_LLVM.S5P
@@ -63,11 +59,10 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/arm"
           "$RUNNER_TEMP/arm/bin/python" -m pip install --quiet unicorn==2.1.4
-      - name: Build camera files (3.1.1 + v3.5) and example plugins
+      - name: Build camera files and example plugins
         run: |
           python3 -B source/build.py --toolchain macos
-          python3 -B source/build.py --v35 --toolchain macos
           python3 -B sdk/pack_s5p.py labs/plugins/temp.c --name temp --flags 1 --toolchain macos --out .build/TEMP_MAC.S5P
           python3 -B sdk/pack_s5p.py labs/sdk/looks.c --name looks --flags 0x4000 --toolchain macos --out .build/LOOKS_MAC.S5P
-      - name: Verify release archives and replay the shipped and v3.5 cores
+      - name: Verify release archives and replay the unified core
         run: '"$RUNNER_TEMP/arm/bin/python" -B verify.py --arm'
