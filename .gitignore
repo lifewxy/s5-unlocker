@@ -42,6 +42,8 @@ keys/
 *.bundle
 *.s5p
 *.zip
+!docs/*.zip
+!docs/downloads/*.zip
 *.raw
 *.rw2
 *.dng
