@@ -1,6 +1,6 @@
 # S5 Labs
 
-Experiments live here so contributors can test ideas, improve tools, or publish forks without destabilizing the [web installer](https://rileydeacon.github.io/s5-unlocker/) or 3.1.1 camera pack. Labs code may change or stop being maintained.
+Experiments live here so contributors can test ideas, improve tools, or publish forks without destabilizing the [web installer](https://rileydeacon.github.io/s5-unlocker/) or camera plugin pack. Labs code may change or stop being maintained.
 
 | Project | Start here | Evidence |
 | --- | --- | --- |

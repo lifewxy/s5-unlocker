@@ -21,8 +21,8 @@ from gen_falsecolor_vlts import generate_all as generate_vlts
 
 SITE = ROOT / 'docs'
 PACK = 'downloads/S5-Plugin-Pack.zip'
-SOURCE = 'downloads/S5-Unlocker-3.1.1-camera-source.zip'
-OFFLINE = 'S5-Unlocker-3.1.1.zip'
+SOURCE = 'downloads/S5-Unlocker-3.2-camera-source.zip'
+OFFLINE = 'S5-Unlocker-3.2.zip'
 OUTPUT = ROOT / '.build/downloads'
 # Only explicitly named inputs can enter a release, even in a dirty working tree.
 INPUTS = {
@@ -92,19 +92,19 @@ def package_downloads(camera_pack):
     web = {name: (SITE / name).read_bytes() for name in WEB}
     # The offline archive omits links to its own enclosing ZIP and the separate camera-source ZIP.
     dl_page = 'downloads/index.html'
-    self_link = ('<a href="../S5-Unlocker-3.1.1.zip" download>'
+    self_link = ('<a href="../S5-Unlocker-3.2.zip" download>'
                  'Offline installer and pack ↓</a> · ').encode('utf-8')
     if web[dl_page].count(self_link) != 1:
         raise ValueError('Review the offline navigation link in downloads/index.html')
     web[dl_page] = web[dl_page].replace(self_link, b'')
 
-    src_dl_link = ('<p><a href="S5-Unlocker-3.1.1-camera-source.zip" download>'
+    src_dl_link = ('<p><a href="S5-Unlocker-3.2-camera-source.zip" download>'
                    'Camera source and SDK ↓</a></p>').encode('utf-8')
     if web[dl_page].count(src_dl_link) != 1:
         raise ValueError('Review the camera-source link in downloads/index.html')
     web[dl_page] = web[dl_page].replace(src_dl_link, b'')
 
-    src_idx_link = ('<a href="downloads/S5-Unlocker-3.1.1-camera-source.zip" download>'
+    src_idx_link = ('<a href="downloads/S5-Unlocker-3.2-camera-source.zip" download>'
                     'Camera source and SDK ↓</a> · ').encode('utf-8')
     if web['index.html'].count(src_idx_link) != 1:
         raise ValueError('Review the camera-source link in index.html')

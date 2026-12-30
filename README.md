@@ -1,4 +1,4 @@
-![S5 Unlocker 3.1.1](s5_unlocker_v31_hero_aaf6400b.png)
+![S5 Unlocker 3.2](s5_unlocker_v31_hero_aaf6400b.png)
 
 **[Open S5 Unlocker](https://rileydeacon.github.io/s5-unlocker/)** · **[Open AREA 14](https://rileydeacon.github.io/s5-unlocker/area14/)** · [Help & FAQ](https://rileydeacon.github.io/s5-unlocker/#help) · [Leave a tip ↗](https://buy.stripe.com/5kQ7sMebI3HNfgSfFxgjC00)
 
@@ -18,7 +18,7 @@
 | **Always On** | Installs a small helper in flash so your modes persist across battery swaps and SD plugins work automatically. Removable anytime in the web tool. |
 
 - **Windows & Linux:** Windows needs a one-time Zadig WinUSB driver for Service Mode (`04DA 2370`); Linux needs a one-time `udev` rule. See [Windows setup](https://rileydeacon.github.io/s5-unlocker/#faq-windows-zadig) or [Linux setup](https://rileydeacon.github.io/s5-unlocker/#faq-linux-udev).
-- **Offline use:** [Download S5 Unlocker 3.1.1](https://rileydeacon.github.io/s5-unlocker/S5-Unlocker-3.1.1.zip), unzip it, and open `index.html` in desktop Chrome or Edge.
+- **Offline use:** [Download S5 Unlocker 3.2](https://rileydeacon.github.io/s5-unlocker/S5-Unlocker-3.2.zip), unzip it, and open `index.html` in desktop Chrome or Edge.
 
 ## What it unlocks
 
@@ -52,7 +52,7 @@ Insert the plugin card before powering on. **After each cold boot or battery swa
 
 Back up your SD card first.
 
-- **From 3.1 or earlier 3.1.1 packs (Always On):** Download the latest [S5 Plugin Pack](https://rileydeacon.github.io/s5-unlocker/downloads/S5-Plugin-Pack.zip) and replace `S5UCORE.BIN` (and `ARIA.S5P` if coming from 3.1) in `S5PLUG`. No camera reinstall needed.
+- **From 3.1 or 3.1.1 (Always On):** Download the latest [S5 Plugin Pack](https://rileydeacon.github.io/s5-unlocker/downloads/S5-Plugin-Pack.zip) and replace `S5UCORE.BIN` (and `ARIA.S5P` if coming from 3.1) in `S5PLUG`. No camera reinstall needed.
 - **From 3.0 or earlier (Always On):** Switch to a factory video mode, wait for card activity to stop, power off, unplug USB-C, remove both SD cards, and pull the battery for 5 seconds. Reinsert the battery with both slots empty, boot into Service Mode, open [S5 Unlocker](https://rileydeacon.github.io/s5-unlocker/), and choose **Update or change setup**.
 - **Temporary installs:** Just run the current web tool again.
 
