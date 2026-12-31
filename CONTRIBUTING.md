@@ -1,43 +1,30 @@
-# Contributing & Maintaining S5 Unlocker
+# Contributing to S5 Unlocker
 
-Start with a clean checkout and no camera connected. The [web installer](docs/index.html) and [AREA 14](docs/area14/index.html) are plain static sites under `docs/` — no JS bundler, no Rust toolchain, and no private account are needed to edit or test them.
+Start with a clean checkout and no camera connected. Both [docs/index.html](docs/index.html) (the web installer) and [docs/area14/](docs/area14/) (AREA 14) are plain static files with zero build step.
 
 ## Repository map
 
 | Area | Path | Check from repository root |
 | --- | --- | --- |
-| Web installer & Diagnostics | [docs/index.html](docs/index.html), [source/installer/](source/installer/) | `python3 -B verify.py` |
-| AREA 14 colour editor | [docs/area14/](docs/area14/) | `python3 -B verify.py` |
+| Web installer & Diagnostics | [docs/index.html](docs/index.html), [docs/diagnostics.html](docs/diagnostics.html), [source/installer/](source/installer/) | `python3 -B verify.py` |
+| AREA 14 web editor | [docs/area14/](docs/area14/) | `python3 -B verify.py` |
 | Camera core, plugins & SDK | [sdk/SDK.md](sdk/SDK.md), [source/](source/), [labs/sdk/](labs/sdk/) | `python3 -B source/build.py`, `python3 -B verify.py --arm` |
 | Release archives | [tools/rebuild_downloads.py](tools/rebuild_downloads.py) | `python3 -B tools/rebuild_downloads.py` |
 
-## Build a plugin independently
+To build standalone `.S5P` plugins, follow [sdk/SDK.md](sdk/SDK.md) (`sdk/` is the single canonical home for `s5p_abi.h`, `colour.h`, `v35_services.h`, `colour_port.h`, and `pack_s5p.py`).
 
-Build any `.S5P` plugin on macOS (Xcode CLT), Linux, or Windows (`arm-none-eabi-gcc` or LLVM `clang` + `ld.lld`):
+## Verification
 
-```sh
-python3 -B sdk/pack_s5p.py source/v3/plugins/synchro.c --name synchro --flags 0x11 --out .build/SYNCHRO.S5P
-```
+Run `python3 -B verify.py` from the repository root (requires Python 3.9+, Node 24 or macOS JavaScriptCore, and a C11 compiler). Add `--mac` on macOS to rebuild and check all camera binaries and archives, or `--arm` (with Unicorn 2.1.4) to run the ARMv7-R SDK replay.
 
-Read [sdk/s5p_abi.h](sdk/s5p_abi.h) and [sdk/SDK.md](sdk/SDK.md) before choosing capability flags (`sdk/` is the single canonical location for `s5p_abi.h`, `colour.h`, `v35_services.h`, `colour_port.h`, and `pack_s5p.py`). Ship independent plugins from your own repository with compatibility, conflicts, removal, and support instructions; listing in [community/](community/) is optional.
+CI runs portable checks, archive verification, and GCC/LLVM ELF builds on Ubuntu on every push and pull request; the macOS build and ARM replay job runs manually via `workflow_dispatch`. Byte-for-byte reproduction of the shipped macOS binaries depends on local Xcode and Python/zlib versions.
 
-## Improve the shared project
+## Pull requests & packaging
 
-1. Choose one focused change. Keep feature logic and assets inside plugins where possible.
-2. Add or update tests and run `python3 -B verify.py` from the repository root (requires Python 3.9+, Node 24 or macOS JSC, and a C11 compiler; also run `--mac` / `--arm` or `source/build.py --toolchain gcc|llvm` for areas you touch).
-3. Submit a pull request stating scope, compatibility, recovery notes, and clearly distinguishing offline simulation from camera hardware observations.
-4. Keep experimental work under `labs/`. Never commit customer data, credentials, firmware captures, unlicensed assets, or private footage.
+1. Keep each change focused; place new camera features inside `.S5P` plugins rather than the shared core when possible.
+2. Add or update offline checks, state compatibility and recovery impact in your PR, and clearly distinguish offline emulation from physical camera tests.
+3. Keep experimental work under `labs/`. Never commit personal data, credentials, firmware dumps, or private media.
+4. `tools/rebuild_downloads.py` builds the camera files and regenerates `.VLT` LUTs from source, then verifies byte identity against `docs/` and [docs/SHA256SUMS](docs/SHA256SUMS) without modifying files. Pass `--update-docs` (and `--allow-pack-change` if camera binaries changed) only when intentionally refreshing release archives.
+5. If distributing a fork, review public GitHub URLs and tip links under `docs/`.
 
-## Packaging & forks
-
-Hosted CI runs portable checks, archive integrity verification, and GCC/LLVM ELF builds on Ubuntu on every push and pull request; the macOS build and ARM replay job is manual (`workflow_dispatch`). Exact byte-for-byte reproduction of the shipped macOS binaries and ZIPs depends on the local Xcode and Python/zlib versions; different compiler versions can change output bytes without changing behaviour.
-
-- `tools/rebuild_downloads.py` builds `S5U.BIN`, `S5UCORE.BIN`, and the 5 stock `.S5P` plugins from source, generates `VLOG_FC.VLT` and `ARIA_FC.VLT` via [tools/gen_falsecolor_vlts.py](tools/gen_falsecolor_vlts.py), packages camera source separately, and builds the offline site archive (`docs/S5-Unlocker-3.2.zip` includes the installer, AREA 14, Diagnostics, and `S5-Plugin-Pack.zip`). By default it verifies byte-for-byte identity against `docs/` and [docs/SHA256SUMS](docs/SHA256SUMS) without modifying `docs/`.
-- Pass `--update-docs` only when intentionally updating release files (adding `--allow-pack-change` only when camera binaries themselves are intentionally updated).
-- Before distributing a fork under your own name, review public GitHub links and the optional tip-jar link in `docs/`.
-
-## Reporting problems & stewardship
-
-Use the [issue forms](.github/ISSUE_TEMPLATE/) and redact identifying information before attaching diagnostics. For flash-safety or security issues, see [SECURITY.md](SECURITY.md).
-
-S5 Unlocker is designed to outlive any single maintainer. To co-maintain a module (web installer, AREA 14, camera runtime, or Plugin SDK), reproduce its checks, review PRs, and open an issue to coordinate stewardship.
+For bug reports, redact identifying data in diagnostics before attaching; for flash-safety or security reports, see [SECURITY.md](SECURITY.md).
